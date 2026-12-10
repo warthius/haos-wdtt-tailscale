@@ -52,6 +52,23 @@ class ValidationTests(unittest.TestCase):
                 self.assertNotIn("option routing_mode 'full'", s)
                 self.assertEqual((Path(t)/'wdtt').stat().st_mode & 0o777, 0o600)
 
+    def test_teams_auth_does_not_require_vk_hash(self):
+        raw = {'connection_mode':'always', 'peer':'192.0.2.1:56000',
+               'password':'secret', 'device_id':'ha-123', 'vk_auth_mode':'teams'}
+        opts = c.Opts.from_raw(raw)
+        self.assertEqual(opts.hashes, 'vkteams')
+        with tempfile.TemporaryDirectory() as t, patch.object(c, 'UCI_PATH', Path(t)/'wdtt'):
+            c.write_uci(opts)
+            s = (Path(t)/'wdtt').read_text()
+            self.assertIn("option vk_auth_mode 'teams'", s)
+            self.assertIn("option hashes 'vkteams'", s)
+
+    def test_vkcalls_still_requires_hash(self):
+        raw = {'connection_mode':'always', 'peer':'192.0.2.1:56000',
+               'password':'secret', 'device_id':'ha-123', 'vk_auth_mode':'vkcalls'}
+        with self.assertRaisesRegex(ValueError, 'VK call hashes'):
+            c.Opts.from_raw(raw)
+
     def test_never_claim_used_routing_priority(self):
         with patch.object(c, 'own_rule_present', return_value=True), patch.object(c, 'table_routes', return_value=''):
             self.assertIsNotNone(c.Routes(True).conflict())

@@ -48,7 +48,7 @@ schema:
   mtu: int(1100,1420)
   turn_transport: list(udp|tcp)
   obfs_mode: list(audio|video)
-  vk_auth_mode: list(vkcalls|legacy)
+  vk_auth_mode: list(vkcalls|legacy|teams)
   go_dns: list(doh-yandex|doh-cloudflare|yandex)
   probe_hosts: str
   check_interval: int(10,300)
