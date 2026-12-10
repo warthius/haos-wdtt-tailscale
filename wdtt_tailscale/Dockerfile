@@ -4,17 +4,29 @@ ARG BUILD_FROM=alpine:3.22
 FROM golang:1.25-alpine AS build
 RUN apk add --no-cache git ca-certificates python3
 ARG WDTT_REF=b10e1506f17322061ae9ccd7546ca6fd015776ce
+ARG RUN_TEAMS_LIVE_TEST=0
 RUN git init /tmp/upstream \
   && cd /tmp/upstream \
   && git remote add origin https://github.com/cWDTT/WDTT-OpenWRT.git \
   && git fetch --depth=1 origin "${WDTT_REF}" \
   && git checkout --detach FETCH_HEAD
 COPY patch_upstream.py /tmp/patch_upstream.py
-RUN python3 /tmp/patch_upstream.py /tmp/upstream/wdtt-client/src/internal/wg/openwrt.go
+COPY upstream/creds_teams.go /tmp/upstream/wdtt-client/src/core/creds_teams.go
+COPY upstream/creds_teams_store.go /tmp/upstream/wdtt-client/src/core/creds_teams_store.go
+COPY upstream/creds_teams_test.go /tmp/upstream/wdtt-client/src/core/creds_teams_test.go
+RUN python3 /tmp/patch_upstream.py \
+    /tmp/upstream/wdtt-client/src/internal/wg/openwrt.go \
+    /tmp/upstream/wdtt-client/src/core/group.go \
+    /tmp/upstream/wdtt-client/src/core/group_test.go
 WORKDIR /tmp/upstream/wdtt-client/src
+RUN CGO_ENABLED=0 go test ./...
+RUN if [ "${RUN_TEAMS_LIVE_TEST}" = "1" ]; then \
+      WDTT_TEAMS_CACHE=/tmp/teams-live-cache.json TEAMS_LIVE=1 CGO_ENABLED=0 go test ./core -run '^TestTeamsLive$' -count=1 -v; \
+    fi
 RUN CGO_ENABLED=0 go build -trimpath -ldflags='-s -w' -o /out/wdttd ./cmd/wdttd
 
 FROM ${BUILD_FROM}
+ENV WDTT_TEAMS_CACHE=/data/teams_creds.json
 RUN apk add --no-cache python3 iproute2 wireguard-tools ca-certificates bind-tools
 COPY --from=build /out/wdttd /usr/local/bin/wdttd
 COPY controller.py /opt/wdtt/controller.py
@@ -25,5 +37,5 @@ COPY run.sh /run.sh
 # Minimal HAOS implementation deliberately supports EXTERNAL mode only.
 COPY datapath.sh /usr/libexec/wdtt/datapath
 RUN chmod +x /run.sh /usr/libexec/wdtt/datapath /usr/local/bin/wdttd \
-    && mkdir -p /etc/config /etc/wdtt /var/run/wdtt
+    && mkdir -p /etc/config /etc/wdtt /var/run/wdtt /data
 CMD ["/run.sh"]

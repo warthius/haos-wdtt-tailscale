@@ -123,12 +123,14 @@ class Opts:
         peer = str(raw.get("peer", "")).strip()
         password = str(raw.get("password", ""))
         hashes = str(raw.get("vk_hashes", ""))
+        vk_auth_mode = str(raw.get("vk_auth_mode", "vkcalls"))
         device_id = str(raw.get("device_id", "")).strip()
         if mode != "off":
             validate_peer(peer)
             if not password:
                 raise ValueError("password missing")
-            hashes = hashes_clean(hashes)
+            # VK Teams creates its own call and does not use a VK join hash.
+            hashes = "vkteams" if vk_auth_mode == "teams" else hashes_clean(hashes)
             if not re.fullmatch(r"[a-zA-Z0-9_.-]{1,64}", device_id):
                 raise ValueError("invalid stable device_id")
         hosts = tuple(h.strip() for h in str(raw.get("probe_hosts", "")).split(",") if h.strip())
@@ -157,7 +159,6 @@ class Opts:
             raise ValueError("route_ipv6_block must be enabled when routing Tailscale")
         turn_transport = str(raw.get("turn_transport", "udp"))
         obfs_mode = str(raw.get("obfs_mode", "audio"))
-        vk_auth_mode = str(raw.get("vk_auth_mode", "vkcalls"))
         go_dns = str(raw.get("go_dns", "doh-yandex"))
         if (workers < 9 or workers > 108 or mtu < 1100 or mtu > 1420
                 or interval < 10 or interval > 300 or failures < 1 or failures > 15
@@ -167,8 +168,8 @@ class Opts:
             raise ValueError("turn_transport must be udp|tcp")
         if obfs_mode not in ("audio", "video"):
             raise ValueError("obfs_mode must be audio|video")
-        if vk_auth_mode not in ("vkcalls", "legacy"):
-            raise ValueError("vk_auth_mode must be vkcalls|legacy")
+        if vk_auth_mode not in ("vkcalls", "legacy", "teams"):
+            raise ValueError("vk_auth_mode must be vkcalls|legacy|teams")
         if go_dns not in ("doh-yandex", "doh-cloudflare", "yandex"):
             raise ValueError("unsupported VK API DNS mode")
         return cls(mode, peer, password, hashes, device_id, workers, mtu, turn_transport, obfs_mode, vk_auth_mode, go_dns, hosts, interval,
