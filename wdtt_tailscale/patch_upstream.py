@@ -153,6 +153,83 @@ func isTURNAllocateUnauthorized(errStr string) bool {
     test_path.write_text(changed_tests, encoding="utf-8")
 
 
+
+
+def patch_vk_teams(core_dir: pathlib.Path) -> None:
+    """Add the VK Teams credential provider without changing the pinned server protocol."""
+    core_path = core_dir / "core.go"
+    creds_path = core_dir / "creds.go"
+    group_path = core_dir / "group.go"
+
+    core_src = core_path.read_text(encoding="utf-8")
+    old_mode = '''\tcase "legacy":
+\t\treturn "legacy"
+\tdefault:
+'''
+    new_mode = '''\tcase "legacy":
+\t\treturn "legacy"
+\tcase "teams":
+\t\treturn "teams"
+\tdefault:
+'''
+    if core_src.count(old_mode) != 1:
+        raise SystemExit("FAIL CLOSED: unexpected VK auth mode normalizer")
+    core_path.write_text(core_src.replace(old_mode, new_mode), encoding="utf-8")
+
+    creds_src = creds_path.read_text(encoding="utf-8")
+    old_fetch = '''func fetchVkCreds(ctx context.Context, link string, streamID int, captchaResultChan chan string, getCaptchaMode func() string, getVKAuthMode func() string, emitCaptchaRequest func(mode, redirectURI, sessionToken string)) (string, string, []string, error) {
+\tif time.Now().Unix() < globalCaptchaLockout.Load() {
+'''
+    new_fetch = '''func fetchVkCreds(ctx context.Context, link string, streamID int, captchaResultChan chan string, getCaptchaMode func() string, getVKAuthMode func() string, emitCaptchaRequest func(mode, redirectURI, sessionToken string)) (string, string, []string, error) {
+\tif getVKAuthMode != nil && getVKAuthMode() == "teams" {
+\t\tcreds, err := fetchTeamsCredentials(ctx, link, streamID)
+\t\tif err != nil {
+\t\t\treturn "", "", nil, err
+\t\t}
+\t\treturn creds.Username, creds.Password, cloneStringSlice(creds.ServerAddrs), nil
+\t}
+\tif time.Now().Unix() < globalCaptchaLockout.Load() {
+'''
+    if creds_src.count(old_fetch) != 1:
+        raise SystemExit("FAIL CLOSED: unexpected fetchVkCreds entry point")
+    creds_path.write_text(creds_src.replace(old_fetch, new_fetch), encoding="utf-8")
+
+    group_src = group_path.read_text(encoding="utf-8")
+    old_refresh = '''\trefreshCreds := func(reason string) bool {
+\t\trefreshMu.Lock()
+\t\tdefer refreshMu.Unlock()
+
+\t\tnow := time.Now().Unix()
+'''
+    new_refresh = '''\trefreshCreds := func(reason string) bool {
+\t\trefreshMu.Lock()
+\t\tdefer refreshMu.Unlock()
+
+\t\tif getVKAuthMode != nil && getVKAuthMode() == "teams" {
+\t\t\tdropTeamsStored(getCacheID(credStreamID))
+\t\t}
+\t\tnow := time.Now().Unix()
+'''
+    if group_src.count(old_refresh) != 1:
+        raise SystemExit("FAIL CLOSED: unexpected TURN refresh function")
+    group_src = group_src.replace(old_refresh, new_refresh)
+    ready_match = re.compile(r'(?m)^(\t+if sessErr == nil \{\n)(\t+continue\n)(\t+\})')
+    ready_matches = list(ready_match.finditer(group_src))
+    if len(ready_matches) != 1:
+        raise SystemExit(f"FAIL CLOSED: expected one successful-session branch, found {len(ready_matches)}")
+    m = ready_matches[0]
+    indent = m.group(1).split("if sessErr")[0]
+    ready = (
+        m.group(1)
+        + indent + "\tif getVKAuthMode != nil && getVKAuthMode() == \"teams\" {\n"
+        + indent + "\t\tconfirmTeamsStored(getCacheID(credStreamID))\n"
+        + indent + "\t}\n"
+        + m.group(2) + m.group(3)
+    )
+    group_src = group_src[:m.start()] + ready + group_src[m.end():]
+    group_path.write_text(group_src, encoding="utf-8")
+
+
 if __name__ == "__main__":
     if len(sys.argv) != 4:
         raise SystemExit(
@@ -161,3 +238,4 @@ if __name__ == "__main__":
 
     patch(pathlib.Path(sys.argv[1]))
     patch_turn_auth(pathlib.Path(sys.argv[2]), pathlib.Path(sys.argv[3]))
+    patch_vk_teams(pathlib.Path(sys.argv[3]).parent)
