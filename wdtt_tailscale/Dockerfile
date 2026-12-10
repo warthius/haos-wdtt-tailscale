@@ -4,6 +4,7 @@ ARG BUILD_FROM=alpine:3.22
 FROM golang:1.25-alpine AS build
 RUN apk add --no-cache git ca-certificates python3
 ARG WDTT_REF=b10e1506f17322061ae9ccd7546ca6fd015776ce
+ARG RUN_TEAMS_LIVE_TEST=0
 RUN git init /tmp/upstream \
   && cd /tmp/upstream \
   && git remote add origin https://github.com/cWDTT/WDTT-OpenWRT.git \
@@ -19,6 +20,9 @@ RUN python3 /tmp/patch_upstream.py \
     /tmp/upstream/wdtt-client/src/core/group_test.go
 WORKDIR /tmp/upstream/wdtt-client/src
 RUN CGO_ENABLED=0 go test ./...
+RUN if [ "${RUN_TEAMS_LIVE_TEST}" = "1" ]; then \
+      WDTT_TEAMS_CACHE=/tmp/teams-live-cache.json TEAMS_LIVE=1 CGO_ENABLED=0 go test ./core -run '^TestTeamsLive$' -count=1 -v; \
+    fi
 RUN CGO_ENABLED=0 go build -trimpath -ldflags='-s -w' -o /out/wdttd ./cmd/wdttd
 
 FROM ${BUILD_FROM}
