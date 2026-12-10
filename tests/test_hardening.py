@@ -175,18 +175,34 @@ class HardeningTests(unittest.TestCase):
             self.assertIn("dropTeamsStored(getCacheID(credStreamID))", group_text)
             self.assertIn("confirmTeamsStored(getCacheID(credStreamID))", group_text)
             self.assertIn("confirmTeamsStored(getCacheID(creds.CacheStreamID))", session_text)
+            self.assertLess(group_text.index("now-last < 15"), group_text.index("dropTeamsStored"))
+            self.assertLess(group_text.index("dropTeamsStored"), group_text.index("getStreamCache"))
 
     def test_upstream_vk_teams_patch_fails_closed_on_unknown_session(self):
         with tempfile.TemporaryDirectory() as folder:
             core = Path(folder)
             (core / "core.go").write_text(
                 'package core\nfunc normalizeVKAuthMode(mode string) string {\n'
-                '\tcase "legacy":\n\t\treturn "legacy"\n\tdefault:\n\t}\n'
+                '\tswitch strings.ToLower(strings.TrimSpace(mode)) {\n'
+                '\tcase "legacy":\n\t\treturn "legacy"\n\tdefault:\n\t\treturn "vkcalls"\n\t}\n}\n'
             )
-            (core / "creds.go").write_text("package core\n")
-            (core / "group.go").write_text("package core\n")
-            (core / "session.go").write_text("package core\n")
-            with self.assertRaises(SystemExit):
+            (core / "creds.go").write_text(
+                'package core\nfunc fetchVkCreds(ctx context.Context, link string, streamID int, captchaResultChan chan string, getCaptchaMode func() string, getVKAuthMode func() string, emitCaptchaRequest func(mode, redirectURI, sessionToken string)) (string, string, []string, error) {\n'
+                '\tif time.Now().Unix() < globalCaptchaLockout.Load() {\n\t\treturn "", "", nil, nil\n\t}\n}\n'
+            )
+            (core / "group.go").write_text(
+                'package core\nfunc WorkerGroup() {\n'
+                '\trefreshCreds := func(reason string) bool {\n'
+                '\t\trefreshMu.Lock()\n\t\tdefer refreshMu.Unlock()\n\n'
+                '\t\tnow := time.Now().Unix()\n\t\tlast := lastCredRefresh.Load()\n'
+                '\t\tif last > 0 && now-last < 15 {\n'
+                '\t\t\tlog.Printf("[TURN] Креды уже обновлялись %d сек назад, ждём следующий retry (%s)", now-last, reason)\n'
+                '\t\t\treturn true\n\t\t}\n\n'
+                '\t\tgetStreamCache(credStreamID).invalidate(credStreamID)\n\t\treturn true\n\t}\n'
+                '\tif sessErr == nil {\n\t\tcontinue\n\t}\n}\n'
+            )
+            (core / "session.go").write_text("package core\nfunc RunSession() {}\n")
+            with self.assertRaisesRegex(SystemExit, "READY marker"):
                 patch_vk_teams(core)
 
 if __name__=='__main__': unittest.main()
