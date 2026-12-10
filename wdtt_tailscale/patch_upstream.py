@@ -160,6 +160,7 @@ def patch_vk_teams(core_dir: pathlib.Path) -> None:
     core_path = core_dir / "core.go"
     creds_path = core_dir / "creds.go"
     group_path = core_dir / "group.go"
+    session_path = core_dir / "session.go"
 
     core_src = core_path.read_text(encoding="utf-8")
     old_mode = '''\tcase "legacy":
@@ -243,6 +244,17 @@ def patch_vk_teams(core_dir: pathlib.Path) -> None:
     )
     group_src = group_src[:m.start()] + ready + group_src[m.end():]
     group_path.write_text(group_src, encoding="utf-8")
+
+    session_src = session_path.read_text(encoding="utf-8")
+    ready_line = '''\tlog.Printf("[ВОРКЕР #%d] [READY] Туннель готов к работе ✓", sessionID)
+'''
+    if session_src.count(ready_line) != 1:
+        raise SystemExit("FAIL CLOSED: unexpected RunSession READY marker")
+    session_src = session_src.replace(
+        ready_line,
+        ready_line + "\tconfirmTeamsStored(getCacheID(creds.CacheStreamID))\n",
+    )
+    session_path.write_text(session_src, encoding="utf-8")
 
 
 if __name__ == "__main__":
