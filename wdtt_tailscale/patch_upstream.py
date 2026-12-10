@@ -205,14 +205,29 @@ def patch_vk_teams(core_dir: pathlib.Path) -> None:
 \t\trefreshMu.Lock()
 \t\tdefer refreshMu.Unlock()
 
-\t\tif getVKAuthMode != nil && getVKAuthMode() == "teams" {
-\t\t\tdropTeamsStored(getCacheID(credStreamID))
-\t\t}
 \t\tnow := time.Now().Unix()
 '''
     if group_src.count(old_refresh) != 1:
         raise SystemExit("FAIL CLOSED: unexpected TURN refresh function")
     group_src = group_src.replace(old_refresh, new_refresh)
+    throttle_anchor = '''\t\tif last > 0 && now-last < 15 {
+\t\t\tlog.Printf("[TURN] Креды уже обновлялись %d сек назад, ждём следующий retry (%s)", now-last, reason)
+\t\t\treturn true
+\t\t}
+
+\t\tgetStreamCache(credStreamID).invalidate(credStreamID)'''
+    throttle_replacement = '''\t\tif last > 0 && now-last < 15 {
+\t\t\tlog.Printf("[TURN] Креды уже обновлялись %d сек назад, ждём следующий retry (%s)", now-last, reason)
+\t\t\treturn true
+\t\t}
+
+\t\tif getVKAuthMode != nil && getVKAuthMode() == "teams" {
+\t\t\tdropTeamsStored(getCacheID(credStreamID))
+\t\t}
+\t\tgetStreamCache(credStreamID).invalidate(credStreamID)'''
+    if group_src.count(throttle_anchor) != 1:
+        raise SystemExit("FAIL CLOSED: unexpected TURN refresh throttle block")
+    group_src = group_src.replace(throttle_anchor, throttle_replacement)
     ready_match = re.compile(r'(?m)^(\t+if sessErr == nil \{\n)(\t+continue\n)(\t+\})')
     ready_matches = list(ready_match.finditer(group_src))
     if len(ready_matches) != 1:
