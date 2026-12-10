@@ -5,6 +5,12 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      run_teams_live:
+        description: "Run one real VK Teams guest/call flow and retrieve TURN credentials"
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -13,7 +19,7 @@ jobs:
   validate:
     name: Python tests and Docker build
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
       - name: Check out source
         uses: actions/checkout@v4
@@ -24,4 +30,9 @@ jobs:
       - name: Check panel JavaScript syntax
         run: node --check wdtt_tailscale/web/app.js
       - name: Build WDTT HAOS add-on image (amd64)
-        run: docker build --progress=plain -f wdtt_tailscale/Dockerfile --build-arg BUILD_FROM=alpine:3.22 -t wdtt-haos:test wdtt_tailscale
+        run: >-
+          docker build --progress=plain
+          -f wdtt_tailscale/Dockerfile
+          --build-arg BUILD_FROM=alpine:3.22
+          --build-arg RUN_TEAMS_LIVE_TEST=${{ inputs.run_teams_live && '1' || '0' }}
+          -t wdtt-haos:test wdtt_tailscale
