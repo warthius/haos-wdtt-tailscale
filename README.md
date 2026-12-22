@@ -1,4 +1,4 @@
-# WDTT Tailscale Gateway для Home Assistant OS — экспериментальная сборка 0.4.1
+# WDTT Tailscale Gateway для Home Assistant OS — экспериментальная сборка 0.4.2
 
 ## Что внутри
 
@@ -14,12 +14,14 @@ VPS.** Python-контроллер протестирован локально; 
 AppArmor/capabilities, сборка Go при установке и подключение к вашему VPS пока
 не проверены. НЕ использовать как единственный способ удалённого доступа.
 
-## Техническая проверка 0.4.1
+## Техническая проверка 0.4.2
 
-Исправлены вмешательство wdttd в основную таблицу маршрутов при `external`,
-строковое включение route_tailscale, восстановление собственных WireGuard links,
-непосредственное прослушивание LAN-порта веб-панели и лишняя привилегия NET_RAW.
-AppArmor включён. Проверены модульные тесты, но **живого теста на HAOS нет**.
+Добавлена авторизация VK Teams через гостевую сессию и OK Calls без VK-хешей,
+с локальным кэшированием TURN-кредов и защитой от частого повторного получения.
+Сохранены режимы VKCalls/Legacy и отдельное отключение маршрутизации Tailscale
+по умолчанию. Включены тесты VK Teams и опциональный live-тест в GitHub Actions.
+Исправления безопасности и маршрутизации из 0.4.0–0.4.1 сохранены.
+Проверены CI и сборка Docker-образа, но **живого теста на HAOS нет**.
 См. [CHANGELOG](wdtt_tailscale/CHANGELOG.md) и [DOCS](wdtt_tailscale/DOCS.md).
 
 **Критические оговорки:** исходный DTLS не проверяет сертификат сервера; без
@@ -29,7 +31,7 @@ AppArmor включён. Проверены модульные тесты, но 
 
 ## Установка из GitHub (рекомендуется)
 
-[![Добавить репозиторий в Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2FTechPriest48%2Fhaos-wdtt-tailscale)
+[![Добавить репозиторий в Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fwarthius%2Fhaos-wdtt-tailscale)
 
 **[Добавить репозиторий WDTT в Home Assistant](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2FTechPriest48%2Fhaos-wdtt-tailscale)** — кнопка откроет
 Home Assistant и подставит адрес репозитория. Подтвердите добавление, затем
@@ -41,7 +43,7 @@ Home Assistant и подставит адрес репозитория. Подт
 
 1. Home Assistant → **Настройки → Приложения → Установить приложение**
    (или «Дополнения → Магазин»).
-2. Меню **⋮ → Репозитории** → вставьте **`https://github.com/TechPriest48/haos-wdtt-tailscale`** → **Добавить**.
+2. Меню **⋮ → Репозитории** → вставьте **`https://github.com/warthius/haos-wdtt-tailscale`** → **Добавить**.
 3. Обновите магазин, откройте «WDTT Tailscale Gateway (experimental)» и установите аддон.
 4. После установки откройте веб-панель. Не включайте маршрутизацию
    Tailscale до успешного теста WDTT и проверки локального доступа.
