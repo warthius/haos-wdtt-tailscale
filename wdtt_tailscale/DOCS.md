@@ -37,3 +37,15 @@
   reproducibility and HAOS Docker compatibility still require live validation.
 
 **Do not deploy as the sole path to your smart home.**
+
+
+## VK authentication modes
+
+- `vkcalls` and `legacy`: require one or more VK Call Join hashes.
+- `teams`: no VK hash is required; the client registers a VK Teams guest,
+  obtains an OK Calls token, starts a conversation, and extracts TURN credentials.
+  The credential cache is stored under the add-on's persistent `/data` directory.
+- Switching back to `vkcalls` or `legacy` uses the previously saved VK hashes.
+
+The VK Teams implementation is adapted from qWDTT 1.5.1 under GPL-3.0.
+No changes are made to the Debian WDTT server.

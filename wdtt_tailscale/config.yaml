@@ -1,8 +1,8 @@
 name: "WDTT Tailscale Gateway (experimental)"
 slug: "wdtt_tailscale"
-version: "0.4.1"
+version: "0.4.2"
 description: "WDTT tunnel with opt-in policy routing for Tailscale transport on HAOS"
-url: "https://github.com/TechPriest48/haos-wdtt-tailscale"
+url: "https://github.com/warthius/haos-wdtt-tailscale"
 arch:
   - aarch64
   - amd64
@@ -48,7 +48,7 @@ schema:
   mtu: int(1100,1420)
   turn_transport: list(udp|tcp)
   obfs_mode: list(audio|video)
-  vk_auth_mode: list(vkcalls|legacy)
+  vk_auth_mode: list(vkcalls|legacy|teams)
   go_dns: list(doh-yandex|doh-cloudflare|yandex)
   probe_hosts: str
   check_interval: int(10,300)

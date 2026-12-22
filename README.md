@@ -1,4 +1,4 @@
-# WDTT Tailscale Gateway для Home Assistant OS — экспериментальная сборка 0.4.1
+# WDTT Tailscale Gateway для Home Assistant OS — экспериментальная сборка 0.4.2
 
 ## Что внутри
 
@@ -14,12 +14,14 @@ VPS.** Python-контроллер протестирован локально; 
 AppArmor/capabilities, сборка Go при установке и подключение к вашему VPS пока
 не проверены. НЕ использовать как единственный способ удалённого доступа.
 
-## Техническая проверка 0.4.1
+## Техническая проверка 0.4.2
 
-Исправлены вмешательство wdttd в основную таблицу маршрутов при `external`,
-строковое включение route_tailscale, восстановление собственных WireGuard links,
-непосредственное прослушивание LAN-порта веб-панели и лишняя привилегия NET_RAW.
-AppArmor включён. Проверены модульные тесты, но **живого теста на HAOS нет**.
+Добавлена авторизация VK Teams через гостевую сессию и OK Calls без VK-хешей,
+с локальным кэшированием TURN-кредов и защитой от частого повторного получения.
+Сохранены режимы VKCalls/Legacy и отдельное отключение маршрутизации Tailscale
+по умолчанию. Включены тесты VK Teams и опциональный live-тест в GitHub Actions.
+Исправления безопасности и маршрутизации из 0.4.0–0.4.1 сохранены.
+Проверены CI и сборка Docker-образа, но **живого теста на HAOS нет**.
 См. [CHANGELOG](wdtt_tailscale/CHANGELOG.md) и [DOCS](wdtt_tailscale/DOCS.md).
 
 **Критические оговорки:** исходный DTLS не проверяет сертификат сервера; без
@@ -29,9 +31,9 @@ AppArmor включён. Проверены модульные тесты, но 
 
 ## Установка из GitHub (рекомендуется)
 
-[![Добавить репозиторий в Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2FTechPriest48%2Fhaos-wdtt-tailscale)
+[![Добавить репозиторий в Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fwarthius%2Fhaos-wdtt-tailscale)
 
-**[Добавить репозиторий WDTT в Home Assistant](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2FTechPriest48%2Fhaos-wdtt-tailscale)** — кнопка откроет
+**[Добавить репозиторий WDTT в Home Assistant](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fwarthius%2Fhaos-wdtt-tailscale)** — кнопка откроет
 Home Assistant и подставит адрес репозитория. Подтвердите добавление, затем
 найдите **WDTT Tailscale Gateway (experimental)** в Магазине приложений и
 нажмите «Установить». Копировать файлы в `/addons` и запускать Docker вручную
@@ -41,7 +43,7 @@ Home Assistant и подставит адрес репозитория. Подт
 
 1. Home Assistant → **Настройки → Приложения → Установить приложение**
    (или «Дополнения → Магазин»).
-2. Меню **⋮ → Репозитории** → вставьте **`https://github.com/TechPriest48/haos-wdtt-tailscale`** → **Добавить**.
+2. Меню **⋮ → Репозитории** → вставьте **`https://github.com/warthius/haos-wdtt-tailscale`** → **Добавить**.
 3. Обновите магазин, откройте «WDTT Tailscale Gateway (experimental)» и установите аддон.
 4. После установки откройте веб-панель. Не включайте маршрутизацию
    Tailscale до успешного теста WDTT и проверки локального доступа.
@@ -55,8 +57,8 @@ modules. Отдельного готового контейнерного обр
 
 1. Создайте резервную копию HA и проверьте доступ к веб-интерфейсу HA
    **через локальную сеть**, независимо от Tailscale.
-2. Заполните IP/домен и порт VPS, пароль WDTT, 1–4 VK-хеша и стабильный
-   `device_id` в веб-панели аддона.
+2. Заполните IP/домен и порт VPS, пароль WDTT и стабильный `device_id`.
+   Для VKCalls/Legacy нужны 1–4 VK-хеша; для VK Teams они не требуются.
 3. С `route_tailscale: false` выберите `connection_mode: always` и проверьте
    журнал: WDTT должен успешно создать туннель `wg-wdtt`.
 4. Имея локальный доступ к Home Assistant, при необходимости переключите
@@ -75,9 +77,10 @@ modules. Отдельного готового контейнерного обр
 | `connection_mode` | `off`, `always`, `auto` |
 | `peer` | Адрес VPS `IP:PORT` (перенести из WDTT-профиля) |
 | `password` | Пароль WDTT; хранится в настройках аддона |
-| `vk_hashes` | 1–4 VK call join хеша/ссылки через запятую |
+| `vk_hashes` | 1–4 VK call join хеша/ссылки; не нужны при `vk_auth_mode: teams` |
 | `device_id` | Постоянный идентификатор устройства. **Новый девайс** на VPS |
 | `turn_transport` | `udp` или `tcp`; возможность TCP зависит от клиента/релея |
+| `vk_auth_mode` | `vkcalls`, `legacy` или `teams`; VK Teams не требует ссылки на звонок |
 | `obfs_mode` | `audio` или `video` (маскировка под медиатрафик) |
 | `go_dns` | `doh-yandex`, `doh-cloudflare` или `yandex` для API VK |
 | `route_tailscale` | По умолчанию `false`, не меняет маршруты |
@@ -227,3 +230,23 @@ VK-хеша в репозитории нет.**
 В режиме legacy («Капча») может понадобиться ручное подтверждение; автоматическое
 решение CAPTCHA через веб-панель пока не реализовано. Интерфейс не является
 дословной копией Android-приложения.
+
+
+### Авторизация VK Teams
+
+В режиме `vk_auth_mode: teams` клиент получает TURN-креды через гостевую
+сессию VK Teams и создание собственного звонка в OK Calls. VK join-ссылки и
+VK-хеши не используются. Для `vkcalls` и `legacy` по-прежнему требуется
+1–4 хеша; эти режимы не меняются.
+
+Каждая группа из 9 воркеров получает отдельный набор TURN-кредов. Креды
+сохраняются в `/data/teams_creds.json` с правами `0600`, повторно используются,
+пока до истечения остаётся более 30 минут, а срок определяется по времени
+сервера из TURN username и HTTP Date. Есть сериализация регистрации,
+ограничение частоты и защита от циклической регистрации после rate limit.
+При ошибке TURN Allocate кэш группы сбрасывается перед получением свежих кредов.
+
+Это адаптация VK Teams-клиента из [makriq-org/qwdtt v1.5.1](https://github.com/makriq-org/qwdtt/tree/v1.5.1)
+(GPL-3.0); см. `THIRD_PARTY_NOTICES.md`. Режим пока требует отдельной
+проверки сборки и живого подключения на HAOS. Debian VM `wdtt-server`
+не изменяется.

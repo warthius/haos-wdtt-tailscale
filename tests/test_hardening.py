@@ -8,7 +8,7 @@ import sys
 BASE = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(BASE/'wdtt_tailscale'))
 import controller as c
-from patch_upstream import patch as upstream_patch
+from patch_upstream import patch as upstream_patch, patch_turn_auth, patch_vk_teams
 
 class HardeningTests(unittest.TestCase):
     def test_boolean_string_cannot_enable_route(self):
@@ -85,5 +85,124 @@ class HardeningTests(unittest.TestCase):
         for args in calls:
             if 'route' in args and ('add' in args or 'del' in args):
                 self.assertIn('table',args)
+
+
+    def test_upstream_turn_auth_patch_matches_expected_block(self):
+        indent = "\t" * 5
+        group_text = (
+            'package core\nimport "strings"\n\nfunc WorkerGroup() {\n'
+            f'{indent}turnAllocAttrMissing := strings.Contains(errStrLower, "turn allocate") &&\n'
+            f'{indent}\tstrings.Contains(errStrLower, "attribute not found")\n'
+            f'{indent}turnCredRefreshNeeded := turnAllocAttrMissing ||\n'
+            f'{indent}\tstrings.Contains(errStrLower, "invalid credential")\n'
+            '}\n'
+        )
+        test_text = 'package core\n\nimport "testing"\n'
+
+        with tempfile.TemporaryDirectory() as folder:
+            group = Path(folder) / "group.go"
+            tests = Path(folder) / "group_test.go"
+            group.write_text(group_text)
+            tests.write_text(test_text)
+
+            patch_turn_auth(group, tests)
+
+            patched_group = group.read_text()
+            patched_tests = tests.read_text()
+            self.assertIn("func isTURNAllocateUnauthorized(", patched_group)
+            self.assertIn(
+                "turnAllocUnauthorized := isTURNAllocateUnauthorized(errStr)",
+                patched_group,
+            )
+            self.assertIn("turnAllocUnauthorized ||", patched_group)
+            self.assertIn("func TestIsTURNAllocateUnauthorized(", patched_tests)
+
+    def test_upstream_turn_auth_patch_fails_closed_if_unknown(self):
+        with tempfile.TemporaryDirectory() as folder:
+            group = Path(folder) / "group.go"
+            tests = Path(folder) / "group_test.go"
+            group.write_text("package core\n")
+            tests.write_text('package core\n\nimport "testing"\n')
+            original_group = group.read_text()
+            original_tests = tests.read_text()
+
+            with self.assertRaises(SystemExit):
+                patch_turn_auth(group, tests)
+
+            self.assertEqual(group.read_text(), original_group)
+            self.assertEqual(tests.read_text(), original_tests)
+
+
+    def test_upstream_vk_teams_patch_integrates_provider_and_cache(self):
+        with tempfile.TemporaryDirectory() as folder:
+            core = Path(folder)
+            (core / "core.go").write_text(
+                'package core\nfunc normalizeVKAuthMode(mode string) string {\n'
+                '\tswitch strings.ToLower(strings.TrimSpace(mode)) {\n'
+                '\tcase "legacy":\n\t\treturn "legacy"\n\tdefault:\n\t\treturn "vkcalls"\n\t}\n}\n'
+            )
+            (core / "creds.go").write_text(
+                'package core\nfunc fetchVkCreds(ctx context.Context, link string, streamID int, captchaResultChan chan string, getCaptchaMode func() string, getVKAuthMode func() string, emitCaptchaRequest func(mode, redirectURI, sessionToken string)) (string, string, []string, error) {\n'
+                '\tif time.Now().Unix() < globalCaptchaLockout.Load() {\n\t\treturn "", "", nil, nil\n\t}\n}\n'
+            )
+            (core / "group.go").write_text(
+                'package core\nfunc WorkerGroup() {\n'
+                '\trefreshCreds := func(reason string) bool {\n'
+                '\t\trefreshMu.Lock()\n\t\tdefer refreshMu.Unlock()\n\n'
+                '\t\tnow := time.Now().Unix()\n'
+                '\t\tlast := lastCredRefresh.Load()\n'
+                '\t\tif last > 0 && now-last < 15 {\n'
+                '\t\t\tlog.Printf("[TURN] Креды уже обновлялись %d сек назад, ждём следующий retry (%s)", now-last, reason)\n'
+                '\t\t\treturn true\n\t\t}\n\n'
+                '\t\tgetStreamCache(credStreamID).invalidate(credStreamID)\n'
+                '\t\treturn true\n\t}\n'
+                '\tif sessErr == nil {\n\t\tcontinue\n\t}\n}\n'
+            )
+            (core / "session.go").write_text(
+                'package core\nfunc RunSession() {\n'
+                '\tlog.Printf("[ВОРКЕР #%d] [READY] Туннель готов к работе ✓", sessionID)\n'
+                '}\n'
+            )
+
+            patch_vk_teams(core)
+
+            core_text = (core / "core.go").read_text()
+            creds_text = (core / "creds.go").read_text()
+            group_text = (core / "group.go").read_text()
+            session_text = (core / "session.go").read_text()
+            self.assertIn('case "teams":', core_text)
+            self.assertIn("fetchTeamsCredentials(ctx, link, streamID)", creds_text)
+            self.assertIn("dropTeamsStored(getCacheID(credStreamID))", group_text)
+            self.assertIn("confirmTeamsStored(getCacheID(credStreamID))", group_text)
+            self.assertIn("confirmTeamsStored(getCacheID(creds.CacheStreamID))", session_text)
+            self.assertLess(group_text.index("now-last < 15"), group_text.index("dropTeamsStored"))
+            self.assertLess(group_text.index("dropTeamsStored"), group_text.index("getStreamCache"))
+
+    def test_upstream_vk_teams_patch_fails_closed_on_unknown_session(self):
+        with tempfile.TemporaryDirectory() as folder:
+            core = Path(folder)
+            (core / "core.go").write_text(
+                'package core\nfunc normalizeVKAuthMode(mode string) string {\n'
+                '\tswitch strings.ToLower(strings.TrimSpace(mode)) {\n'
+                '\tcase "legacy":\n\t\treturn "legacy"\n\tdefault:\n\t\treturn "vkcalls"\n\t}\n}\n'
+            )
+            (core / "creds.go").write_text(
+                'package core\nfunc fetchVkCreds(ctx context.Context, link string, streamID int, captchaResultChan chan string, getCaptchaMode func() string, getVKAuthMode func() string, emitCaptchaRequest func(mode, redirectURI, sessionToken string)) (string, string, []string, error) {\n'
+                '\tif time.Now().Unix() < globalCaptchaLockout.Load() {\n\t\treturn "", "", nil, nil\n\t}\n}\n'
+            )
+            (core / "group.go").write_text(
+                'package core\nfunc WorkerGroup() {\n'
+                '\trefreshCreds := func(reason string) bool {\n'
+                '\t\trefreshMu.Lock()\n\t\tdefer refreshMu.Unlock()\n\n'
+                '\t\tnow := time.Now().Unix()\n\t\tlast := lastCredRefresh.Load()\n'
+                '\t\tif last > 0 && now-last < 15 {\n'
+                '\t\t\tlog.Printf("[TURN] Креды уже обновлялись %d сек назад, ждём следующий retry (%s)", now-last, reason)\n'
+                '\t\t\treturn true\n\t\t}\n\n'
+                '\t\tgetStreamCache(credStreamID).invalidate(credStreamID)\n\t\treturn true\n\t}\n'
+                '\tif sessErr == nil {\n\t\tcontinue\n\t}\n}\n'
+            )
+            (core / "session.go").write_text("package core\nfunc RunSession() {}\n")
+            with self.assertRaisesRegex(SystemExit, "READY marker"):
+                patch_vk_teams(core)
 
 if __name__=='__main__': unittest.main()

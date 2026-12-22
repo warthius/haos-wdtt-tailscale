@@ -27,7 +27,7 @@
           </div>
           <button id="editHashes" type="button" class="large-action secondary">＃ <span id="hashAction">Настройка VK хешей (0/4)</span><span class="chevron">›</span></button>
           <div id="hashPanel" class="hash-panel hidden">
-            <p class="help">Введи от 1 до 4 ссылок VK Call Join или готовых хешей. Уже сохранённые значения здесь не отображаются. Заполнение заменит набор целиком.</p>
+            <p class="help">Для режимов «Вызов» и «Капча» нужны от 1 до 4 ссылок VK Call Join или хешей. В режиме VK Teams ссылки не требуются.</p>
             <div class="hash-grid">
               <label>VK хеш 1<input class="hash-field" data-hash="1" placeholder="Ссылка или хеш №1" autocomplete="off" spellcheck="false"></label>
               <label>VK хеш 2<input class="hash-field" data-hash="2" placeholder="Необязательно" autocomplete="off" spellcheck="false"></label>
@@ -40,11 +40,11 @@
           <div class="strength-head"><label for="workers">Мощность</label><output id="workersValue">9</output></div>
           <input id="workers" type="range" min="9" max="108" step="9" name="workers" value="9">
           <div class="divider"></div>
-          <div class="setting"><span>Режим</span><div class="pills" role="group" aria-label="Режим авторизации VK"><button type="button" data-auth="vkcalls">Вызов</button><button type="button" data-auth="legacy">Капча</button></div></div>
+          <div class="setting"><span>Режим</span><div class="pills" role="group" aria-label="Режим авторизации"><button type="button" data-auth="vkcalls">Вызов</button><button type="button" data-auth="legacy">Капча</button><button type="button" data-auth="teams">VK Teams</button></div></div>
           <div class="setting"><span>Маскировка</span><div class="pills" role="group" aria-label="Маскировка"><button type="button" data-obfs="audio">Аудио</button><button type="button" data-obfs="video">Видео</button></div></div>
           <div class="divider"></div>
           <div class="setting"><span>Транспорт TURN</span><div class="pills" role="group" aria-label="Транспорт TURN"><button type="button" data-transport="udp">UDP</button><button type="button" data-transport="tcp">TCP</button></div></div>
-          <p class="help" id="authNote">«Вызов» — стандартный VKCalls. Режим «Капча» экспериментальный, может потребовать ручного подтверждения.</p>
+          <p class="help" id="authNote">«Вызов» — VKCalls без капчи; «Капча» — старый путь. VK Teams получает TURN-креды через гостевую сессию и не требует ссылок на звонки VK.</p>
           <details class="advanced"><summary>Дополнительные параметры</summary><div class="grid-two"><label>MTU<input type="number" name="mtu" min="1100" max="1420"></label><label>DNS для VK API<select name="go_dns"><option value="doh-yandex">DoH Яндекс</option><option value="doh-cloudflare">DoH Cloudflare</option><option value="yandex">Яндекс DNS</option></select></label></div></details>
         </section>
         <div class="button-grid"><button id="secretsJump" type="button" class="large-action outline">⚿ <span>Секреты</span></button><button id="connectButton" class="large-action primary" type="submit">⏻ <span>Сохранить и подключить</span></button></div>

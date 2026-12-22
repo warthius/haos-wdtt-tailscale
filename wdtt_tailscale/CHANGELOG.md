@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.4.2 — VK Teams authentication
+
+- Add the opt-in `vk_auth_mode: teams` path for HAOS, using a VK Teams guest
+  session and OK Calls to obtain TURN credentials; VK join hashes are not
+  required in this mode.
+- Preserve the existing VKCalls and Legacy authentication modes.
+- Add a persistent TURN credential cache under the add-on `/data` directory,
+  with restrictive file permissions, expiry checks, serialized refresh, and
+  rate-limit safeguards.
+- Add VK Teams unit tests and an opt-in live validation input to GitHub Actions.
+- Keep Tailscale policy routing disabled by default.
+
+**Validation status:** Python tests and the amd64 Docker build are covered by
+GitHub Actions. A live end-to-end installation and connection test on Home
+Assistant OS, including AppArmor and Tailscale interaction, is still required.
+This remains an EXPERIMENTAL add-on and must not be the only remote-access path.
+
 ## 0.4.1 — security hotfix
 
 - The web UI override file is now created with permissions 0600 **before** writing
