@@ -33,7 +33,7 @@ AppArmor/capabilities, сборка Go при установке и подклю
 
 [![Добавить репозиторий в Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fwarthius%2Fhaos-wdtt-tailscale)
 
-**[Добавить репозиторий WDTT в Home Assistant](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2FTechPriest48%2Fhaos-wdtt-tailscale)** — кнопка откроет
+**[Добавить репозиторий WDTT в Home Assistant](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fwarthius%2Fhaos-wdtt-tailscale)** — кнопка откроет
 Home Assistant и подставит адрес репозитория. Подтвердите добавление, затем
 найдите **WDTT Tailscale Gateway (experimental)** в Магазине приложений и
 нажмите «Установить». Копировать файлы в `/addons` и запускать Docker вручную
